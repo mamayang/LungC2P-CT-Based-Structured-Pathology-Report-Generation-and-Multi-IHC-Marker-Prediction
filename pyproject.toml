@@ -1,0 +1,18 @@
+[project]
+name = "lungpathgpt-train"
+version = "0.1.0"
+description = "Standalone LungPathGPT training pipeline: CT preprocess, QA dataset build, and LoRA SFT via ms-swift"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy",
+  "Pillow",
+  "openpyxl",
+  "SimpleITK",
+  "pandas",
+]
+
+# Full GPU training stack (torch / ms-swift / peft / deepspeed / …):
+#   see environment.yml + requirements-pip.txt
+
+[project.scripts]
+lungpathgpt-train = "cli:main"

@@ -1,0 +1,42 @@
+
+# Match pytorch-cuda to your NVIDIA driver (12.1 / 12.4 / 11.8 …).
+
+name: For_CT2Path
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+
+  # Newer C++ runtime for NumPy / SimpleITK / torch wheels on older hosts
+  # (avoids GLIBCXX_*/CXXABI_* missing from /lib/.../libstdc++.so.6)
+  - libstdcxx-ng>=12
+  - libgcc-ng>=12
+
+  # PyTorch + CUDA
+  - pytorch>=2.1
+  - torchvision
+  - torchaudio
+  - pytorch-cuda=12.1
+
+  # Project code (pyproject.toml + get_dataset.py + preprocess)
+  - numpy>=1.24,<2.3
+  - pillow
+  - pandas
+  - openpyxl
+  - simpleitk
+  - scipy
+
+  # Shared stack also pulled by ms-swift (install via conda when possible)
+  - matplotlib
+  - pyyaml
+  - requests
+  - tqdm
+  - nltk
+  - sentencepiece
+  - aiohttp
+  - einops
+  - tensorboard

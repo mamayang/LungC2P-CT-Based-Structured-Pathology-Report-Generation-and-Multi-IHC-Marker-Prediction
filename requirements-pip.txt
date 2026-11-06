@@ -1,0 +1,84 @@
+# LungPathGpt_for_train — pip packages (not reliably available / version-pinned via conda)
+#
+# Install AFTER conda env is created:
+#   pip install -r requirements-pip.txt
+#   pip install -e ../ms-swift
+#
+# Scope covered:
+#   A) this package scripts (cli / preprocess / dataset / train launcher)
+#   B) ms-swift SFT runtime (LoRA + multi-GPU / DeepSpeed)
+#   C) backbone-specific extras (LLaVA / InternVL3 / Qwen2-VL / Qwen3-VL / DeepSeek-VL)
+
+# ========== Core HF / training stack (ms-swift will also depend on these) ==========
+accelerate
+transformers>=4.45,<4.58
+tokenizers
+huggingface_hub
+safetensors
+datasets>=3.0,<4.0
+peft>=0.11,<0.19
+trl>=0.15,<0.25
+modelscope>=1.23
+
+# ========== ms-swift framework extras (from ms-swift/requirements/framework.txt) ==========
+# Prefer: pip install -e ../ms-swift  (pulls these automatically).
+# Listed here so a bare env still has everything if you only `pip install ms-swift`.
+addict
+attrdict
+binpacking
+charset_normalizer
+cpm_kernels
+dacite
+fastapi
+gradio>=3.40.0,<6.0
+importlib_metadata
+jieba
+json_repair
+omegaconf
+openai
+oss2
+rouge
+simplejson>=3.3.0
+sortedcontainers>=1.5.9
+tiktoken
+transformers_stream_generator
+uvicorn
+zstandard
+
+# Install ms-swift itself (pick ONE):
+#   pip install -e ../ms-swift
+#   OR
+# ms-swift
+
+# ========== Evaluation / DPO data prep ==========
+pandas
+openpyxl
+
+# ========== Training accelerators ==========
+# DeepSpeed: Linux + multi-GPU recommended. Often broken / unused on Windows.
+deepspeed>=0.14,<0.18
+
+# ========== Vision / multimodal model extras ==========
+# InternVL3 local modeling_*.py imports
+timm
+# Qwen2-VL / Qwen3-VL (ms-swift multimodal helpers)
+qwen_vl_utils
+# Optional video helpers (InternVL README examples; not required for CT slice PNG training)
+# decord
+
+# ========== Optional: memory / speed ==========
+# bitsandbytes          # QLoRA / 4-bit (LLaVA README); optional for default LoRA SFT
+# optimum
+# auto_gptq
+
+# ========== Optional: FlashAttention2 ==========
+# Strongly recommended for InternVL3 / Qwen-VL memory & speed on Linux+CUDA.
+# Install a wheel matching your torch/CUDA from:
+#   https://github.com/Dao-AILab/flash-attention/releases
+# Example (DO NOT uncomment blindly — pin to your build):
+# flash-attn==2.7.4.post1
+
+# ========== Qwen3-VL note ==========
+# Official card may need transformers from git until 4.57+ is on PyPI:
+#   pip install git+https://github.com/huggingface/transformers
+# Keep transformers<4.58 if using the pinned ms-swift in ../ms-swift (4.0.0.dev0).
