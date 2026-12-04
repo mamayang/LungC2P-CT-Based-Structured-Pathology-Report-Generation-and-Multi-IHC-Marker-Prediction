@@ -1,0 +1,14 @@
+{
+    "name": "LungGTV",
+    "description": "LungGTV Segmentation",
+    "channel_names": {
+        "0": "CT"
+    },
+    "labels": {
+        "background": 0,
+        "gtv": 1
+    },
+    "numTraining": 439,
+    "file_ending": ".nii.gz",
+    "overwrite_image_reader_writer": "SimpleITKIO"
+}
