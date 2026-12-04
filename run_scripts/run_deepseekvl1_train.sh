@@ -4,7 +4,8 @@ set -euo pipefail
 # DeepSeek-VL-7B-Chat training launcher
 # Uses the same LungPathGPT cli pipeline as other VL backbones.
 
-WORKSPACE_ROOT="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${WORKSPACE_ROOT}"
 export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 

@@ -12,11 +12,12 @@ set -euo pipefail
 # 2) Run ms-swift: swift rlhf --rlhf_type dpo
 #
 # Usage:
-#   bash run_llava16_dpo_train.sh
-#   PREFERENCE_XLSX=/path/to/predictions.xlsx bash run_llava16_dpo_train.sh
-#   ADAPTER_PATH=/path/to/checkpoint-120 bash run_llava16_dpo_train.sh
+#   bash run_scripts/run_llava16_dpo_train.sh
+#   PREFERENCE_XLSX=/path/to/predictions.xlsx bash run_scripts/run_llava16_dpo_train.sh
+#   ADAPTER_PATH=/path/to/checkpoint-120 bash run_scripts/run_llava16_dpo_train.sh
 
-WORKSPACE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${WORKSPACE_ROOT}"
 export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 
@@ -114,7 +115,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
     exit 1
   fi
   BUILD_CMD=(
-    python dpo_dataset_builder.py
+    python -m preprocessing.dpo_dataset_builder
     --workspace_root "${WORKSPACE_ROOT}"
     --output_dir "${DPO_DATA_DIR}"
     --max_slices "${MAX_SLICES}"

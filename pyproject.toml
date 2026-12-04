@@ -16,3 +16,9 @@ dependencies = [
 
 [project.scripts]
 lungpathgpt-train = "cli:main"
+
+[tool.setuptools]
+py-modules = ["cli", "core", "main", "train", "dpo_train", "aw_dpo_train"]
+
+[tool.setuptools.packages.find]
+include = ["aw_dpo*", "preprocessing*", "utils*"]

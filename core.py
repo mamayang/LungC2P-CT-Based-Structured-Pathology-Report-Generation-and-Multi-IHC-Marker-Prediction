@@ -119,7 +119,7 @@ def resolve_backbone_profile(backbone: str | None) -> BackboneProfile | None:
     return BACKBONE_PROFILES.get(key)
 
 try:
-    from .dataset_builder import (
+    from .preprocessing.dataset_builder import (
         DatasetBuildConfig,
         build_train_val_dataset,
         dump_dataset,
@@ -127,13 +127,13 @@ try:
         parse_test_hospitals,
         parse_train_hospitals,
     )
-    from .paths import DatasetLayout, resolve_dataset_layout
-    from .pipeline import PipelineManager
-    from .preprocess import CTPreprocessor, PreprocessConfig, is_image_label_layout
-    from .resize import ResizeConfig, SliceResizer
+    from .preprocessing.preprocess import CTPreprocessor, PreprocessConfig, is_image_label_layout
+    from .preprocessing.resize import ResizeConfig, SliceResizer
     from .train import TrainConfig, TrainPipeline
+    from .utils.paths import DatasetLayout, resolve_dataset_layout
+    from .utils.pipeline import PipelineManager
 except ImportError:  # pragma: no cover - allows running as a plain script
-    from dataset_builder import (
+    from preprocessing.dataset_builder import (
         DatasetBuildConfig,
         build_train_val_dataset,
         dump_dataset,
@@ -141,11 +141,11 @@ except ImportError:  # pragma: no cover - allows running as a plain script
         parse_test_hospitals,
         parse_train_hospitals,
     )
-    from paths import DatasetLayout, resolve_dataset_layout
-    from pipeline import PipelineManager
-    from preprocess import CTPreprocessor, PreprocessConfig, is_image_label_layout
-    from resize import ResizeConfig, SliceResizer
+    from preprocessing.preprocess import CTPreprocessor, PreprocessConfig, is_image_label_layout
+    from preprocessing.resize import ResizeConfig, SliceResizer
     from train import TrainConfig, TrainPipeline
+    from utils.paths import DatasetLayout, resolve_dataset_layout
+    from utils.pipeline import PipelineManager
 
 try:  # evaluation is optional in the training-only upload package
     from .eval import EvalConfig, EvalPipeline
@@ -441,6 +441,7 @@ class LungPathGPT:
                         output_root=auto_pre_root,
                         overwrite=request.overwrite,
                         hospital_name=hosp_dir.name,
+                        max_slices=request.max_slices,
                     )
                 )
                 case_outs = pre.run()
@@ -460,6 +461,7 @@ class LungPathGPT:
                         output_root=auto_pre_root,
                         overwrite=request.overwrite,
                         hospital_name=hosp_name,
+                        max_slices=request.max_slices,
                     )
                 )
                 pre.run()

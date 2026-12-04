@@ -4,11 +4,34 @@ Standalone CT-to-pathology **training** package, symmetric to `LungPathGpt_for_t
 
 ## What it does
 
-1. Preprocesses CT + tumor mask slices
+1. Preprocesses CT + tumor mask slices (largest-mask centre + contiguous neighbours; crop without zeroing outside the mask)
 2. Resizes / square-pads slices
 3. Builds labeled train/val JSON (`QAdata.json` / `QAtest.json`) from Excel
 4. Runs LoRA SFT with `swift sft`
 5. Writes checkpoints under `Result/llava/...`
+
+## Directory layout
+
+```text
+for_upload/
+  cli.py / main.py / core.py        # CLI and train/eval orchestration
+  train.py / dpo_train.py / aw_dpo_train.py
+  aw_dpo/                           # AW-DPO field weights + custom trainer
+  preprocessing/                    # CT slices, resize, dataset builders
+    tumor_seg/                      # tumour segmentation reproducibility hub
+  utils/                            # JSON/path/pipeline helpers
+  run_scripts/                      # all bash launchers
+  configs/                          # DeepSpeed configs
+  sitecustomize.py                  # must stay at package root
+```
+
+## Tumour segmentation (external codes)
+
+This package does **not** vendor nnU-Net / Dune-AI / Swin UNETR source trees.
+Clone the official repos into `preprocessing/tumor_seg/` and follow
+[`preprocessing/tumor_seg/README.md`](preprocessing/tumor_seg/README.md) for links,
+5-fold settings, hyperparameters, and where to place the released nnU-Net weights.
+LungC2P uses the **nnU-Net v2** 5-fold ensemble masks in the downstream VLM pipeline.
 
 ## Supported backbones
 
@@ -17,8 +40,14 @@ Standalone CT-to-pathology **training** package, symmetric to `LungPathGpt_for_t
 - Qwen2-VL (`qwen2vl`)
 - DeepSeek-VL-7B-Chat (`deepseekvl`)
 
-Launchers: `run_llava16_train_Manuscript.sh`, `run_internvl3_train.sh`,
-`run_qwen2vl_train.sh`, and `run_deepseekvl1_train.sh`.
+Launchers live in `run_scripts/`:
+
+```bash
+bash run_scripts/run_llava16_train_Manuscript.sh
+bash run_scripts/run_internvl3_train.sh
+bash run_scripts/run_qwen2vl_train.sh
+bash run_scripts/run_deepseekvl1_train.sh
+```
 
 ## Expected input layout
 
@@ -93,14 +122,14 @@ python -m cli --dataset_root dataset/Original --workspace_root . \
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--max_slices` | 12 | Max slices per train case (by lesion area) |
+| `--max_slices` | 12 (effective cap 7) | Contiguous window around the largest tumour-mask slice (up to 7) |
 | `--max_slices_test` | 6 | Max slices per val case |
-| `--test_hospitals` | (empty) | Named hospitals as val set; empty ? mixed 4:1 split |
-| `--learning_rate` | 5e-4 | LoRA LR (matches prior best LLaVA run) |
+| `--test_hospitals` | (empty) | Named hospitals as val set; empty -> mixed 4:1 split |
+| `--learning_rate` | 5e-4 | LoRA LR |
 | `--lora_rank` | 16 | LoRA rank |
 | `--num_train_epochs` | 8 | Epochs |
 | `--max_length` | 8096 | Sequence length |
-| `--deepspeed` | zero3 | DeepSpeed stage |
+| `--deepspeed` | (empty) | DeepSpeed stage, e.g. `zero2` / `zero3` |
 | `--exclude_excel` | | Optional Excel listing empty cases to drop |
 
 ## Outputs
@@ -145,10 +174,9 @@ is unavailable.
 Manuscript-aligned defaults: SFT uses 4 GPUs, 3 epochs, 7 slices; AW-DPO uses
 3 GPUs, 3 epochs, 8 gradient-accumulation steps, 7 slices, and ZeRO stage 3.
 
-Aligned with the previous successful LLaVA run:
+Aligned with the manuscript LLaVA run:
 
-- `model_type=llava1_5_hf`
-- LoRA on `all-linear`, rank 16, alpha 32
-- LR `5e-4`, epochs 8, batch 1, grad accum 2
-- `max_length=8096`, DeepSpeed ZeRO-3
-- System prompt: ??????? / ??????
+- `model_type=llava1_6_mistral_hf`
+- LoRA on `all-linear`, rank 8, alpha 16, dropout 0.05
+- LR `1e-4`, epochs 3, batch 1, grad accum 8 (4 GPUs, effective batch 32)
+- `max_length=10240`, DeepSpeed ZeRO-3

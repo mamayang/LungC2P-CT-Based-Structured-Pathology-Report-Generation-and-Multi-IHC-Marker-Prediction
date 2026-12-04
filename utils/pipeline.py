@@ -5,7 +5,7 @@ from pathlib import Path
 try:
     from .utils import dump_json, ensure_dir
 except ImportError:  # pragma: no cover - allows running as a plain script
-    from utils import dump_json, ensure_dir
+    from utils.utils import dump_json, ensure_dir
 
 
 class PipelineManager:

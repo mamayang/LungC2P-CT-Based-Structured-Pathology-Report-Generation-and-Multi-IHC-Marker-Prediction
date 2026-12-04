@@ -40,6 +40,10 @@ def is_image_label_layout(root: Path) -> bool:
     return (Path(root) / "image").is_dir() and (Path(root) / "label").is_dir()
 
 
+# Manuscript default: largest tumour-mask slice + up to 3 neighbours each side.
+PAPER_MAX_SLICES = 7
+
+
 @dataclass
 class PreprocessConfig:
     input_root: Path
@@ -47,6 +51,8 @@ class PreprocessConfig:
     min_size: int = 224
     overwrite: bool = False
     hospital_name: str | None = None
+    # Cap on contiguous axial slices written per case (paper uses <= 7).
+    max_slices: int = PAPER_MAX_SLICES
 
 
 class CTPreprocessor:
@@ -55,6 +61,12 @@ class CTPreprocessor:
     Supports two layouts:
     1) Case folder: ``Case_xxx/image.nrrd`` + ``Case_xxx/DL_mask.nrrd``
     2) Hospital folders: ``hospital/image/Case_xxx.nrrd`` + ``hospital/label/Case_xxx.nrrd``
+
+    Slice policy (aligned with the manuscript):
+    - Rank axial slices by tumour-mask area; take the largest as the centre.
+    - Keep a contiguous z-window of up to ``max_slices`` neighbours around it.
+    - Crop with the per-slice mask bounding box, but **do not** zero CT outside
+      the mask so peri-tumour parenchyma inside the crop is preserved.
     """
 
     def __init__(self, config: PreprocessConfig):
@@ -62,6 +74,7 @@ class CTPreprocessor:
         self.config.input_root = Path(self.config.input_root).resolve()
         self.config.output_root = Path(self.config.output_root).resolve()
         self.config.output_root.mkdir(parents=True, exist_ok=True)
+        self.config.max_slices = max(1, min(int(self.config.max_slices), PAPER_MAX_SLICES))
 
     def load_volume(self, file_path: Path) -> np.ndarray:
         if sitk is None:
@@ -92,6 +105,30 @@ class CTPreprocessor:
                 return True
         return False
 
+    @staticmethod
+    def _mask_bbox(mask_slice: np.ndarray) -> Tuple[int, int, int, int] | None:
+        coords = np.argwhere(mask_slice > 0)
+        if coords.size == 0:
+            return None
+        row0, col0 = coords.min(axis=0)
+        row1, col1 = coords.max(axis=0) + 1
+        return int(row0), int(row1), int(col0), int(col1)
+
+    def _select_contiguous_indices(self, areas: List[int]) -> List[int]:
+        """Largest-mask centre + anatomically adjacent slices (paper rule)."""
+        n = len(areas)
+        if n == 0:
+            return []
+        if max(areas) <= 0:
+            return []
+        centre = max(range(n), key=lambda i: (areas[i], -abs(i - n // 2)))
+        limit = self.config.max_slices
+        half = limit // 2
+        start = max(0, centre - half)
+        end = min(n, start + limit)
+        start = max(0, end - limit)
+        return list(range(start, end))
+
     def extract_slices(self, ct_file: Path, mask_file: Path, output_dir: Path) -> int:
         ct_all = self.load_volume(ct_file)
         mask_all = self.load_volume(mask_file)
@@ -99,22 +136,39 @@ class CTPreprocessor:
             raise ValueError(f"CT/mask slice count mismatch: {ct_all.shape} vs {mask_all.shape}")
 
         output_dir.mkdir(parents=True, exist_ok=True)
+        n_slices = mask_all.shape[-1]
+        areas = [int(np.count_nonzero(mask_all[..., idx] > 0)) for idx in range(n_slices)]
+        selected = self._select_contiguous_indices(areas)
+        if not selected:
+            print(f"[WARN] no valid tumor slices extracted from {ct_file.name} and {mask_file.name}")
+            return 0
+
+        centre = max(selected, key=lambda i: (areas[i], -abs(i - selected[len(selected) // 2])))
+        centre_bbox = self._mask_bbox(mask_all[..., centre])
+        if centre_bbox is None:
+            print(f"[WARN] centre slice has empty mask: {ct_file.name} z={centre}")
+            return 0
+
+        # Drop stale slices when re-extracting with the contiguous policy.
+        for name in list(os.listdir(output_dir)):
+            if name.lower().endswith((".png", ".jpg", ".jpeg", ".bmp", ".tiff")):
+                try:
+                    (output_dir / name).unlink()
+                except OSError:
+                    pass
+
         count = 0
-        skipped_empty = 0
-        for idx in range(mask_all.shape[-1]):
+        for idx in selected:
             try:
                 ct_slice = ct_all[..., idx]
                 mask_slice = mask_all[..., idx]
-                masked = ct_slice * mask_slice.astype(bool)
-                coords = np.argwhere(mask_slice)
-                if coords.size == 0:
-                    skipped_empty += 1
-                    continue
-                row0, col0 = coords.min(axis=0)
-                row1, col1 = coords.max(axis=0) + 1
-                cropped = masked[row0:row1, col0:col1]
+                bbox = self._mask_bbox(mask_slice) or centre_bbox
+                row0, row1, col0, col1 = bbox
+                # Keep native CT intensities inside the crop (no mask zeroing).
+                cropped = ct_slice[row0:row1, col0:col1]
+                area = areas[idx]
                 slice_name = (
-                    f"slice_{count:04d}_z{idx:04d}_"
+                    f"slice_{count:04d}_z{idx:04d}_a{area:06d}_"
                     f"x{col0:04d}-{col1 - 1:04d}_y{row0:04d}-{row1 - 1:04d}.png"
                 )
                 self.save_slice(cropped, output_dir / slice_name)
@@ -123,8 +177,11 @@ class CTPreprocessor:
                 print(f"[WARN] failed to process {ct_file.name} slice {idx}: {exc}")
         if count == 0:
             print(f"[WARN] no valid tumor slices extracted from {ct_file.name} and {mask_file.name}")
-        elif skipped_empty:
-            print(f"[WARN] {ct_file.name}: skipped {skipped_empty} empty mask slices")
+        else:
+            print(
+                f"[INFO] {ct_file.name}: wrote {count} contiguous slices "
+                f"(centre z={centre}, area={areas[centre]}, max_slices={self.config.max_slices})"
+            )
         return count
 
     def _iter_image_label_pairs(self, hosp_dir: Path) -> Iterable[Tuple[Path, Path, str, str]]:
@@ -202,6 +259,10 @@ class CTPreprocessor:
             matched_cases += 1
             case_out = self._case_output_dir(hosp_name, case_id)
             if case_out.exists() and self.has_existing_slices(case_out) and not self.config.overwrite:
+                print(
+                    f"[INFO] {case_id}: keep existing slices "
+                    f"(pass overwrite=True to regenerate contiguous / non-zeroed crops)"
+                )
                 outputs.append(case_out)
                 continue
             case_out.mkdir(parents=True, exist_ok=True)

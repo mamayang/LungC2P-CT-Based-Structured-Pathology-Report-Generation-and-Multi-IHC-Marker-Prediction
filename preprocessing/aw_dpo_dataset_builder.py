@@ -21,7 +21,10 @@ import json
 import random
 from pathlib import Path
 
-import dpo_dataset_builder as std
+try:
+    from . import dpo_dataset_builder as std
+except ImportError:  # allows `python preprocessing/aw_dpo_dataset_builder.py`
+    from preprocessing import dpo_dataset_builder as std
 from aw_dpo.config import AWDPOConfig, DEFAULT_FIELD_ORDER
 from aw_dpo.fields import discrepancy_fields
 

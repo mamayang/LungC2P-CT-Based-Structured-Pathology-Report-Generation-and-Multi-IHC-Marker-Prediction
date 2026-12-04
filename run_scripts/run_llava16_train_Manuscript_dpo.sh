@@ -11,13 +11,14 @@ set -euo pipefail
 #   2) swift DPO: python dpo_train.py
 #
 # Usage:
-#   bash run_llava16_train_Manuscript_dpo.sh
-#   PREFERENCE_XLSX=/path/to/hospital_sft_preds.xlsx bash run_llava16_train_Manuscript_dpo.sh
-#   ADAPTER_PATH=/path/to/checkpoint-170 bash run_llava16_train_Manuscript_dpo.sh
-#   MAX_SLICES=4 STAGE_1_USE_SLICE=6 SKIP_BUILD=0 bash run_llava16_train_Manuscript_dpo.sh
+#   bash run_scripts/run_llava16_train_Manuscript_dpo.sh
+#   PREFERENCE_XLSX=/path/to/hospital_sft_preds.xlsx bash run_scripts/run_llava16_train_Manuscript_dpo.sh
+#   ADAPTER_PATH=/path/to/checkpoint-170 bash run_scripts/run_llava16_train_Manuscript_dpo.sh
+#   MAX_SLICES=4 STAGE_1_USE_SLICE=6 SKIP_BUILD=0 bash run_scripts/run_llava16_train_Manuscript_dpo.sh
 #     # train truncates images to 4 (VRAM); preference xlsx still from stage-1 SFT eval @ 6
 
-WORKSPACE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${WORKSPACE_ROOT}"
 export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 
@@ -132,7 +133,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
   fi
   # step 1: TRAIN pairs from stage-1 train xlsx (val_ratio=0 -> all go to train)
   echo "[INFO] building hospital DPO TRAIN pairs from: ${PREFERENCE_XLSX}" | tee -a "${LOG_FILE}"
-  python dpo_dataset_builder.py \
+  python -m preprocessing.dpo_dataset_builder \
     --workspace_root "${WORKSPACE_ROOT}" \
     --output_dir "${DPO_DATA_DIR}" \
     --max_slices "${MAX_SLICES}" \
@@ -147,7 +148,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
   # step 2: VAL pairs from stage-1 val xlsx (val_ratio=1 -> all go to val).
   # NOTE: the external TEST set (Nanfang) is NEVER turned into pairs.
   echo "[INFO] building hospital DPO VAL pairs from: ${VAL_PREFERENCE_XLSX}" | tee -a "${LOG_FILE}"
-  python dpo_dataset_builder.py \
+  python -m preprocessing.dpo_dataset_builder \
     --workspace_root "${WORKSPACE_ROOT}" \
     --output_dir "${DPO_DATA_DIR}" \
     --max_slices "${MAX_SLICES}" \

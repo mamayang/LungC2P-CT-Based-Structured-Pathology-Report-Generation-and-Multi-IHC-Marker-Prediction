@@ -4,18 +4,21 @@ set -euo pipefail
 # InternVL3-8B training launcher
 # Edit the values below as needed.
 
-WORKSPACE_ROOT="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+cd "${WORKSPACE_ROOT}"
+export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 DATASET_ROOT="${WORKSPACE_ROOT}/dataset/Original"
 BACKBONE="internvl3"
 MODEL_PATH="${WORKSPACE_ROOT}/model/InternVL3-8B"
-CUDA_DEVICES="2,3"
-NPROC_PER_NODE="2"
-# InternVL tiles each image into many tokens; keep context conservative to reduce overflow/overfit.
-MAX_LENGTH="6144"
+CUDA_DEVICES="0,1,2,3"
+NPROC_PER_NODE="4"
+MAX_LENGTH="8200"
+# Fewer slices → fewer visual tokens; helps curb memorization on small data.
 MAX_SLICES="${MAX_SLICES:-4}"
 MAX_SLICES_TEST="${MAX_SLICES_TEST:-4}"
-# Train loss is still going down while eval loss turns up after mid-training, so use a shorter, safer run.
-NUM_TRAIN_EPOCHS="8"
+# Anti-overfit: shorter run, lower LR/LoRA capacity, denser eval + tighter early stop.
+NUM_TRAIN_EPOCHS="4"
 LEARNING_RATE="1e-4"
 LORA_RANK="8"
 LORA_ALPHA="16"
@@ -23,9 +26,13 @@ BATCH_SIZE="1"
 GRAD_ACCUM="8"
 EVAL_STEPS="10"
 SAVE_STEPS="10"
-# Avoid DeepSpeed + freeze_vit LR scheduler mismatch:
+# ms-swift official early stop (--early_stop_interval): stop after N consecutive
+# saves without best_metric improvement. Keep EVAL_STEPS == SAVE_STEPS.
+# With SAVE_STEPS=10 and EARLY_STOP_INTERVAL=4 => ~40 steps patience.
+EARLY_STOP_INTERVAL="4"
+# freeze_vit=True (core internvl3 profile) + DeepSpeed can hit:
 #   ValueError: zip() argument 2 is longer than argument 1
-# Keep DeepSpeed off unless you have verified your ms-swift + InternVL3 config works.
+# Keep ZeRO off for this anti-overfit setup; set zero2/zero3 only after verifying.
 DEEPSPEED=""
 OUTPUT_DIR="${WORKSPACE_ROOT}/Result/InternVL3/train_run"
 SKIP_PREPROCESS="${SKIP_PREPROCESS:-0}"
@@ -38,8 +45,8 @@ export OMP_NUM_THREADS=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export TORCH_CUDNN_V8_API_DISABLED=1
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
-# Load workspace sitecustomize.py inside swift/torchrun workers (InternVL tied-keys patch).
-export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
+# LLaVA uses 29500 on this machine; keep InternVL on a different port.
+export MASTER_PORT="${MASTER_PORT:-29501}"
 DATALOADER_WORKERS="0"
 DATASET_NUM_PROC="1"
 
@@ -52,6 +59,7 @@ cat > "${LOG_FILE}" <<EOF
 [INFO] model_path=${MODEL_PATH}
 [INFO] cuda_devices=${CUDA_DEVICES}
 [INFO] nproc_per_node=${NPROC_PER_NODE}
+[INFO] master_port=${MASTER_PORT}
 [INFO] max_length=${MAX_LENGTH}
 [INFO] max_slices=${MAX_SLICES}
 [INFO] max_slices_test=${MAX_SLICES_TEST}
@@ -65,6 +73,7 @@ cat > "${LOG_FILE}" <<EOF
 [INFO] dataloader_num_workers=${DATALOADER_WORKERS}
 [INFO] eval_steps=${EVAL_STEPS}
 [INFO] save_steps=${SAVE_STEPS}
+[INFO] early_stop_interval=${EARLY_STOP_INTERVAL}
 [INFO] skip_preprocess=${SKIP_PREPROCESS}
 [INFO] output_dir=${OUTPUT_DIR}
 [INFO] start_time=$(date '+%Y-%m-%d %H:%M:%S')
@@ -94,6 +103,9 @@ CMD=(
   --save_steps "${SAVE_STEPS}"
   --output_dir "${OUTPUT_DIR}"
 )
+if [[ -n "${EARLY_STOP_INTERVAL}" ]]; then
+  CMD+=(--early_stop_interval "${EARLY_STOP_INTERVAL}")
+fi
 if [[ -n "${DEEPSPEED}" ]]; then
   CMD+=(--deepspeed "${DEEPSPEED}")
 fi

@@ -1,0 +1,47 @@
+# Datasets and model weights are not distributed with this repository.
+dataset/
+dataset_dual_seg/
+model/
+models/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.hdf5
+
+# External segmentation code clones and local nnU-Net weights (keep README + configs)
+preprocessing/tumor_seg/nnunet_v2/**
+!preprocessing/tumor_seg/nnunet_v2/.gitkeep
+preprocessing/tumor_seg/dune_ai/**
+!preprocessing/tumor_seg/dune_ai/.gitkeep
+preprocessing/tumor_seg/swin_unetr/**
+!preprocessing/tumor_seg/swin_unetr/.gitkeep
+preprocessing/tumor_seg/weights/**
+!preprocessing/tumor_seg/weights/**/.gitkeep
+!preprocessing/tumor_seg/weights/**/README.md
+
+# Generated outputs and logs
+Result/
+Result_dual_seg/
+Result_evaluation/
+logs/
+logs_dual_seg/
+lungpathgpt_intermediate/
+*.log
+*.jsonl
+*.xlsx
+*.csv
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.docx
+
+# Local environment
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
