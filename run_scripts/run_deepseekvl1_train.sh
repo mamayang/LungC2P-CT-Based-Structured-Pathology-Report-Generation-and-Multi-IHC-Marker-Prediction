@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# DeepSeek-VL-7B-Chat training launcher
+# DeepSeek-VL-7B-Chat hospital-split training (same split as the LLaVA manuscript run):
+#   train/val = Henan + HenanSCLC pooled 4:1 (in-domain, val for early stopping)
+#   test      = ZJH only -> separate OOD file, never used for training
 # Uses the same LungPathGPT cli pipeline as other VL backbones.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -38,10 +40,12 @@ TORCH_DTYPE="float16"
 # and fail with MultiModalityCausalLM state_dict size mismatch. Use zero2 or no DS.
 DEEPSPEED="zero2"
 SKIP_PREPROCESS="${SKIP_PREPROCESS:-0}"
-OUTPUT_DIR="${WORKSPACE_ROOT}/Result/deepseek-vl/train_run/deepseekvl_train_${TARGET_SETTING}"
+TRAIN_HOSPITALS="${TRAIN_HOSPITALS:-Henan,HenanSCLC}"
+TEST_HOSPITALS="${TEST_HOSPITALS:-ZJH}"
+OUTPUT_DIR="${OUTPUT_DIR:-${WORKSPACE_ROOT}/Result/deepseek-vl/train_run_hospital/deepseekvl_train_${TARGET_SETTING}}"
 LOG_DIR="${WORKSPACE_ROOT}/logs"
 mkdir -p "${LOG_DIR}" "${OUTPUT_DIR}"
-LOG_FILE="${LOG_DIR}/deepseekvl_train_${TARGET_SETTING}.log"
+LOG_FILE="${LOG_DIR}/deepseekvl_train_hospital_${TARGET_SETTING}.log"
 
 export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=1
@@ -59,8 +63,11 @@ PYTHON_BIN="$(command -v python)"
   echo "[INFO] python=${PYTHON_BIN}"
   echo "[INFO] which swift=$(command -v swift || true)"
   echo "[INFO] dataset_root=${DATASET_ROOT}"
-  echo "[INFO] train_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAdata_slice_${MAX_SLICES}.json"
-  echo "[INFO] val_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtest_slice_${MAX_SLICES_TEST}.json"
+  echo "[INFO] train_hospitals=${TRAIN_HOSPITALS}"
+  echo "[INFO] test_hospitals=${TEST_HOSPITALS} (OOD, not for training)"
+  echo "[INFO] train_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtrain_hospital_slice_${MAX_SLICES}.json"
+  echo "[INFO] val_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAval_hospital_slice_${MAX_SLICES_TEST}.json"
+  echo "[INFO] ood_test_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtest_hospital_slice_${MAX_SLICES_TEST}.json"
   echo "[INFO] backbone=${BACKBONE}"
   echo "[INFO] target_setting=${TARGET_SETTING}"
   echo "[INFO] model_path=${MODEL_PATH}"
@@ -127,6 +134,8 @@ CMD=(
   --max_slices "${MAX_SLICES}"
   --max_slices_test "${MAX_SLICES_TEST}"
   --truncation_strategy "${TRUNCATION_STRATEGY}"
+  --train_hospitals "${TRAIN_HOSPITALS}"
+  --test_hospitals "${TEST_HOSPITALS}"
   --num_train_epochs "${NUM_TRAIN_EPOCHS}"
   --learning_rate "${LEARNING_RATE}"
   --lora_rank "${LORA_RANK}"

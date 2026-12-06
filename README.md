@@ -40,11 +40,15 @@ LungC2P uses the **nnU-Net v2** 5-fold ensemble masks in the downstream VLM pipe
 - Qwen2-VL (`qwen2vl`)
 - DeepSeek-VL-7B-Chat (`deepseekvl`)
 
-Launchers live in `run_scripts/`:
+Launchers live in `run_scripts/`. All SFT launchers default to the same
+hospital split as the LLaVA manuscript run (train/val = Henan + HenanSCLC pooled
+4:1, OOD test = ZJH); override with `TRAIN_HOSPITALS` / `TEST_HOSPITALS`.
 
 ```bash
 bash run_scripts/run_llava16_train_Manuscript.sh
-bash run_scripts/run_internvl3_train.sh
+bash run_scripts/run_llava16_train_Manuscript_dpo.sh
+bash run_scripts/run_llava16_train_Manuscript_awdpo.sh
+bash run_scripts/run_internvl3_train_parameter-v2.sh
 bash run_scripts/run_qwen2vl_train.sh
 bash run_scripts/run_deepseekvl1_train.sh
 ```
@@ -171,12 +175,18 @@ trainer writes the epoch's mean field losses to `<epoch_output>/aw_field_losses.
 The older epoch-end probe remains only as a fallback when the in-forward export
 is unavailable.
 
-Manuscript-aligned defaults: SFT uses 4 GPUs, 3 epochs, 7 slices; AW-DPO uses
-3 GPUs, 3 epochs, 8 gradient-accumulation steps, 7 slices, and ZeRO stage 3.
+Manuscript-aligned defaults (hospital split: Henan+HenanSCLC train/val, ZJH external,
+applied by every SFT launcher — LLaVA, InternVL3, Qwen2-VL, DeepSeek-VL):
+
+- SFT: 4 GPUs, 3 epochs, 7 slices, LR `1e-4`, batch 1 × accum 8 (effective 32), ZeRO-3
+- DPO / AW-DPO: same preference pairs and train hyperparams — 3 GPUs, 3 epochs,
+  7 slices, LR `1e-5`, β `0.1`, `rpo_alpha=0`, batch 1 × accum 8 (effective 24),
+  `max_length=10240`, ZeRO-3; AW-DPO additionally uses field/pair weights
+  (α `0.5`, clip `[0.3, 1.5]`)
 
 Aligned with the manuscript LLaVA run:
 
 - `model_type=llava1_6_mistral_hf`
 - LoRA on `all-linear`, rank 8, alpha 16, dropout 0.05
-- LR `1e-4`, epochs 3, batch 1, grad accum 8 (4 GPUs, effective batch 32)
+- SFT LR `1e-4`; DPO/AW-DPO LR `1e-5`
 - `max_length=10240`, DeepSpeed ZeRO-3

@@ -11,12 +11,15 @@ set -euo pipefail
 #            accumulate detached field losses,
 #            update field weights for epoch t+1 (clip raw [0.3,1.5], mean-one).
 #
+# Manuscript defaults match main-text AW-DPO:
+#   7 slices, 3 epochs, 3 GPUs, batch 1 x accum 8 (effective 24), lr 1e-5,
+#   beta 0.1, alpha 0.5, clip [0.3, 1.5], max_length 10240, ZeRO-3, seed 42.
+#
 # Usage:
 #   bash run_scripts/run_llava16_train_Manuscript_awdpo.sh
 #   AW_MAX_SAMPLES=50 AW_NUM_EPOCHS=2 bash run_scripts/run_llava16_train_Manuscript_awdpo.sh   # smoke test
 #   PREFERENCE_XLSX=/path/to/hospital_sft_preds.xlsx bash run_scripts/run_llava16_train_Manuscript_awdpo.sh
-#   MAX_SLICES=4 STAGE_1_USE_SLICE=6 SKIP_BUILD=0 bash run_scripts/run_llava16_train_Manuscript_awdpo.sh
-#     # train truncates images to 4 (VRAM); preference xlsx still from stage-1 SFT eval @ 6
+#   SKIP_BUILD=0 bash run_scripts/run_llava16_train_Manuscript_awdpo.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -26,10 +29,10 @@ export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 BACKBONE="llava16"
 MODEL_PATH="${MODEL_PATH:-${WORKSPACE_ROOT}/model/llava-v1.6-mistral-7b-hf}"
 MODEL_TYPE="${MODEL_TYPE:-llava1_6_mistral_hf}"
-# AW-DPO train-time image truncate (VRAM). Keep 4; do NOT tie preference paths to this.
+# Manuscript: up to 7 tumour-focused slices (same as SFT / DPO).
 MAX_SLICES="${MAX_SLICES:-7}"
-# stage-1 SFT eval preference sources (xlsx/jsonl) slice count.
-STAGE_1_USE_SLICE="${STAGE_1_USE_SLICE:-6}"
+# Preference xlsx/jsonl from stage-1 SFT eval at the same slice count.
+STAGE_1_USE_SLICE="${STAGE_1_USE_SLICE:-7}"
 
 PREFERENCE_XLSX="${PREFERENCE_XLSX:-${WORKSPACE_ROOT}/Result/llava16/eval_run/dataset_split/llava16_eval_train_dataset_max_slice_${STAGE_1_USE_SLICE}_hospital.jsonl.xlsx}"
 XLSX_SHEET="${XLSX_SHEET:-Case Detail}"
@@ -37,7 +40,7 @@ VAL_PREFERENCE_XLSX="${VAL_PREFERENCE_XLSX:-${WORKSPACE_ROOT}/Result/llava16/eva
 VAL_IMAGES_JSONL="${VAL_IMAGES_JSONL:-${WORKSPACE_ROOT}/Result/llava16/eval_run/dataset_split/llava16_eval_val_dataset_max_slice_${STAGE_1_USE_SLICE}_hospital.jsonl}"
 IMAGES_JSONL="${IMAGES_JSONL:-${WORKSPACE_ROOT}/Result/llava16/eval_run/dataset_split/llava16_eval_train_dataset_max_slice_${STAGE_1_USE_SLICE}_hospital.jsonl}"
 
-ADAPTER_SLICES="${ADAPTER_SLICES:-4}"
+ADAPTER_SLICES="${ADAPTER_SLICES:-7}"
 ADAPTER_PATH="${ADAPTER_PATH:-${WORKSPACE_ROOT}/Result/llava16/train_run_hospital/v0-20260921-141257/checkpoint-270}"
 REF_ADAPTERS_PATH="${REF_ADAPTERS_PATH:-${ADAPTER_PATH}}"
 

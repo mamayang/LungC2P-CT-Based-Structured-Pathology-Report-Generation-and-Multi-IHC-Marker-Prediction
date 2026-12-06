@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Qwen2-VL training launcher
+# Qwen2-VL hospital-split training (same split as the LLaVA manuscript run):
+#   train/val = Henan + HenanSCLC pooled 4:1 (in-domain, val for early stopping)
+#   test      = ZJH only -> separate OOD file, never used for training
 # IMPORTANT: use truncation_strategy=delete for Qwen2-VL.
 # truncation=right desyncs image_grid_thw vs tokens and crashes in get_rope_index:
 #   RuntimeError: shape mismatch ... [3, 144] ... [3, 5661]
@@ -33,11 +35,13 @@ SAVE_STEPS="10"
 EARLY_STOP_INTERVAL="5"
 TORCH_DTYPE="float16"
 DEEPSPEED="zero3"
-OUTPUT_DIR="${WORKSPACE_ROOT}/Result/Qwen2-VL/train_run"
+TRAIN_HOSPITALS="${TRAIN_HOSPITALS:-Henan,HenanSCLC}"
+TEST_HOSPITALS="${TEST_HOSPITALS:-ZJH}"
+OUTPUT_DIR="${OUTPUT_DIR:-${WORKSPACE_ROOT}/Result/Qwen2-VL/train_run_hospital}"
 SKIP_PREPROCESS="${SKIP_PREPROCESS:-0}"
 LOG_DIR="${WORKSPACE_ROOT}/logs"
 mkdir -p "${LOG_DIR}"
-LOG_FILE="${LOG_DIR}/qwen2vl_train_$(date +%Y%m%d_%H%M%S).log"
+LOG_FILE="${LOG_DIR}/qwen2vl_train_hospital_$(date +%Y%m%d_%H%M%S).log"
 
 export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=1
@@ -51,8 +55,11 @@ DATASET_NUM_PROC="1"
 cat > "${LOG_FILE}" <<EOF
 [INFO] workspace_root=${WORKSPACE_ROOT}
 [INFO] dataset_root=${DATASET_ROOT}
-[INFO] train_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAdata_slice_${MAX_SLICES}.json
-[INFO] val_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtest_slice_${MAX_SLICES_TEST}.json
+[INFO] train_hospitals=${TRAIN_HOSPITALS}
+[INFO] test_hospitals=${TEST_HOSPITALS} (OOD, not for training)
+[INFO] train_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtrain_hospital_slice_${MAX_SLICES}.json
+[INFO] val_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAval_hospital_slice_${MAX_SLICES_TEST}.json
+[INFO] ood_test_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtest_hospital_slice_${MAX_SLICES_TEST}.json
 [INFO] backbone=${BACKBONE}
 [INFO] model_path=${MODEL_PATH}
 [INFO] cuda_devices=${CUDA_DEVICES}
@@ -91,6 +98,8 @@ CMD=(
   --max_slices "${MAX_SLICES}"
   --max_slices_test "${MAX_SLICES_TEST}"
   --truncation_strategy "${TRUNCATION_STRATEGY}"
+  --train_hospitals "${TRAIN_HOSPITALS}"
+  --test_hospitals "${TEST_HOSPITALS}"
   --num_train_epochs "${NUM_TRAIN_EPOCHS}"
   --learning_rate "${LEARNING_RATE}"
   --lora_rank "${LORA_RANK}"

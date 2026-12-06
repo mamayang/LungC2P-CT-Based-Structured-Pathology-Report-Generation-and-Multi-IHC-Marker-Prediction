@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# InternVL3-8B training launcher
+# InternVL3-8B hospital-split training (same split as the LLaVA manuscript run):
+#   train/val = Henan + HenanSCLC pooled 4:1 (in-domain, val for early stopping)
+#   test      = ZJH only -> separate OOD file, never used for training
 # Edit the values below as needed.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -29,11 +31,13 @@ SAVE_STEPS="10"
 #   ValueError: zip() argument 2 is longer than argument 1
 # Keep DeepSpeed off unless you have verified your ms-swift + InternVL3 config works.
 DEEPSPEED=""
-OUTPUT_DIR="${WORKSPACE_ROOT}/Result/InternVL3/train_run"
+TRAIN_HOSPITALS="${TRAIN_HOSPITALS:-Henan,HenanSCLC}"
+TEST_HOSPITALS="${TEST_HOSPITALS:-ZJH}"
+OUTPUT_DIR="${OUTPUT_DIR:-${WORKSPACE_ROOT}/Result/InternVL3/train_run_hospital}"
 SKIP_PREPROCESS="${SKIP_PREPROCESS:-0}"
 LOG_DIR="${WORKSPACE_ROOT}/logs"
 mkdir -p "${LOG_DIR}"
-LOG_FILE="${LOG_DIR}/internvl3_train_$(date +%Y%m%d_%H%M%S).log"
+LOG_FILE="${LOG_DIR}/internvl3_train_hospital_$(date +%Y%m%d_%H%M%S).log"
 
 export PYTHONUNBUFFERED=1
 export OMP_NUM_THREADS=1
@@ -48,8 +52,11 @@ DATASET_NUM_PROC="1"
 cat > "${LOG_FILE}" <<EOF
 [INFO] workspace_root=${WORKSPACE_ROOT}
 [INFO] dataset_root=${DATASET_ROOT}
-[INFO] train_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAdata_slice_${MAX_SLICES}.json
-[INFO] val_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtest_slice_${MAX_SLICES_TEST}.json
+[INFO] train_hospitals=${TRAIN_HOSPITALS}
+[INFO] test_hospitals=${TEST_HOSPITALS} (OOD, not for training)
+[INFO] train_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtrain_hospital_slice_${MAX_SLICES}.json
+[INFO] val_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAval_hospital_slice_${MAX_SLICES_TEST}.json
+[INFO] ood_test_json=$(dirname "${DATASET_ROOT}")/dataset_outputs/train/QAtest_hospital_slice_${MAX_SLICES_TEST}.json
 [INFO] backbone=${BACKBONE}
 [INFO] model_path=${MODEL_PATH}
 [INFO] cuda_devices=${CUDA_DEVICES}
@@ -83,6 +90,8 @@ CMD=(
   --max_length "${MAX_LENGTH}"
   --max_slices "${MAX_SLICES}"
   --max_slices_test "${MAX_SLICES_TEST}"
+  --train_hospitals "${TRAIN_HOSPITALS}"
+  --test_hospitals "${TEST_HOSPITALS}"
   --num_train_epochs "${NUM_TRAIN_EPOCHS}"
   --learning_rate "${LEARNING_RATE}"
   --lora_rank "${LORA_RANK}"

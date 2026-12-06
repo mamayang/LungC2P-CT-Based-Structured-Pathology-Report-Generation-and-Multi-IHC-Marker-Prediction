@@ -10,12 +10,15 @@ set -euo pipefail
 #        train <- stage-1 train xlsx; val <- stage-1 val xlsx (not a random split)
 #   2) swift DPO: python dpo_train.py
 #
+# Manuscript defaults match main-text DPO (same as AW-DPO except equal pair weights):
+#   7 slices, 3 epochs, 3 GPUs, batch 1 x accum 8 (effective 24), lr 1e-5,
+#   beta 0.1, rpo_alpha 0, max_length 10240, ZeRO-3, seed 42.
+#
 # Usage:
 #   bash run_scripts/run_llava16_train_Manuscript_dpo.sh
 #   PREFERENCE_XLSX=/path/to/hospital_sft_preds.xlsx bash run_scripts/run_llava16_train_Manuscript_dpo.sh
 #   ADAPTER_PATH=/path/to/checkpoint-170 bash run_scripts/run_llava16_train_Manuscript_dpo.sh
-#   MAX_SLICES=4 STAGE_1_USE_SLICE=6 SKIP_BUILD=0 bash run_scripts/run_llava16_train_Manuscript_dpo.sh
-#     # train truncates images to 4 (VRAM); preference xlsx still from stage-1 SFT eval @ 6
+#   SKIP_BUILD=0 bash run_scripts/run_llava16_train_Manuscript_dpo.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -25,11 +28,11 @@ export PYTHONPATH="${WORKSPACE_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 BACKBONE="llava16"
 MODEL_PATH="${MODEL_PATH:-${WORKSPACE_ROOT}/model/llava-v1.6-mistral-7b-hf}"
 MODEL_TYPE="${MODEL_TYPE:-llava1_6_mistral_hf}"
-# DPO train-time image truncate (VRAM). Keep 4; do NOT tie preference paths to this.
-MAX_SLICES="${MAX_SLICES:-4}"
+# Manuscript: up to 7 tumour-focused slices (same as SFT / AW-DPO).
+MAX_SLICES="${MAX_SLICES:-7}"
 MAX_SLICES_TEST="${MAX_SLICES_TEST:-${MAX_SLICES}}"
-# stage-1 SFT eval preference sources (xlsx/jsonl) slice count.
-STAGE_1_USE_SLICE="${STAGE_1_USE_SLICE:-6}"
+# Preference xlsx/jsonl from stage-1 SFT eval at the same slice count.
+STAGE_1_USE_SLICE="${STAGE_1_USE_SLICE:-7}"
 
 # Preference source: hospital-SFT stage-1 predictions (GT chosen / SFT rejected).
 # Train pairs from train-split xlsx; val pairs from val-split xlsx (same as AW-DPO).
@@ -48,23 +51,23 @@ TRAIN_JSONL="${TRAIN_JSONL:-${DPO_DATA_DIR}/llava16_dpo_hospital_train_max_slice
 VAL_JSONL="${VAL_JSONL:-${DPO_DATA_DIR}/llava16_dpo_hospital_val_max_slice_${MAX_SLICES}.jsonl}"
 OUTPUT_DIR="${OUTPUT_DIR:-${WORKSPACE_ROOT}/Result/llava16/dpo_run_hospital/llava16_dpo_hospital_max_slice_${MAX_SLICES}}"
 
-CUDA_DEVICES="${CUDA_DEVICES:-0,1,2,3}"
-NPROC_PER_NODE="${NPROC_PER_NODE:-4}"
-MAX_LENGTH="${MAX_LENGTH:-6144}"
+CUDA_DEVICES="${CUDA_DEVICES:-0,1,2}"
+NPROC_PER_NODE="${NPROC_PER_NODE:-3}"
+MAX_LENGTH="${MAX_LENGTH:-10240}"
 TRUNCATION_STRATEGY="${TRUNCATION_STRATEGY:-right}"
-NUM_TRAIN_EPOCHS="${NUM_TRAIN_EPOCHS:-5}"
+NUM_TRAIN_EPOCHS="${NUM_TRAIN_EPOCHS:-3}"
 LEARNING_RATE="${LEARNING_RATE:-1e-5}"
 LORA_RANK="${LORA_RANK:-8}"
 LORA_ALPHA="${LORA_ALPHA:-16}"
 BATCH_SIZE="${BATCH_SIZE:-1}"
-GRAD_ACCUM="${GRAD_ACCUM:-12}"
+GRAD_ACCUM="${GRAD_ACCUM:-8}"
 EVAL_STEPS="${EVAL_STEPS:-10}"
 SAVE_STEPS="${SAVE_STEPS:-10}"
 EARLY_STOP_INTERVAL="${EARLY_STOP_INTERVAL:-10}"
 TORCH_DTYPE="${TORCH_DTYPE:-bfloat16}"
 DEEPSPEED="${DEEPSPEED:-zero3}"
 BETA="${BETA:-0.1}"
-RPO_ALPHA="${RPO_ALPHA:-0.1}"
+RPO_ALPHA="${RPO_ALPHA:-0}"
 MAX_SAMPLES="${MAX_SAMPLES:-0}"
 SEED="${SEED:-42}"
 SKIP_BUILD="${SKIP_BUILD:-1}"
