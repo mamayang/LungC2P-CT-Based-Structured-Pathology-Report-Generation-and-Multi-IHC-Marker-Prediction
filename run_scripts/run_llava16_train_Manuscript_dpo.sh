@@ -5,7 +5,7 @@ fi
 set -euo pipefail
 
 # LLaVA-1.6 vanilla DPO (Manuscript / hospital-split setting).
-#   policy init + ref = hospital SFT LoRA (Nanfang held out as external test)
+#   policy init + ref = hospital SFT LoRA (ZJH held out as external test)
 #   1) Build preference pairs via dpo_dataset_builder.py:
 #        train <- stage-1 train xlsx; val <- stage-1 val xlsx (not a random split)
 #   2) swift DPO: python dpo_train.py
@@ -39,7 +39,7 @@ IMAGES_JSONL="${IMAGES_JSONL:-${WORKSPACE_ROOT}/Result/llava16/eval_run/dataset_
 VAL_PREFERENCE_XLSX="${VAL_PREFERENCE_XLSX:-${WORKSPACE_ROOT}/Result/llava16/eval_run/dataset_split/llava16_eval_val_dataset_max_slice_${STAGE_1_USE_SLICE}_hospital.jsonl.xlsx}"
 VAL_IMAGES_JSONL="${VAL_IMAGES_JSONL:-${WORKSPACE_ROOT}/Result/llava16/eval_run/dataset_split/llava16_eval_val_dataset_max_slice_${STAGE_1_USE_SLICE}_hospital.jsonl}"
 
-# Continue from hospital SFT LoRA (Nanfang-external setting)
+# Continue from hospital SFT LoRA (ZJH-external setting)
 ADAPTER_PATH="${ADAPTER_PATH:-${WORKSPACE_ROOT}/Result/llava16/train_run_hospital/v0-20260921-141257/checkpoint-270}"
 REF_ADAPTERS_PATH="${REF_ADAPTERS_PATH:-${ADAPTER_PATH}}"
 
@@ -86,7 +86,7 @@ DATASET_NUM_PROC="${DATASET_NUM_PROC:-1}"
 
 log_startup_info() {
   echo "[INFO] workspace_root=${WORKSPACE_ROOT}"
-  echo "[INFO] setting=hospital-split (Nanfang external, vanilla DPO)"
+  echo "[INFO] setting=hospital-split (ZJH external, vanilla DPO)"
   echo "[INFO] max_slices(train truncate)=${MAX_SLICES} stage_1_use_slice(source xlsx/jsonl)=${STAGE_1_USE_SLICE}"
   echo "[INFO] model_path=${MODEL_PATH}"
   echo "[INFO] adapters=${ADAPTER_PATH}"
@@ -146,7 +146,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
     --val_name "_tmp_empty.jsonl" \
     "${MAX_SAMPLES_ARGS[@]}" 2>&1 | tee -a "${LOG_FILE}"
   # step 2: VAL pairs from stage-1 val xlsx (val_ratio=1 -> all go to val).
-  # NOTE: the external TEST set (Nanfang) is NEVER turned into pairs.
+  # NOTE: the external TEST set (ZJH) is NEVER turned into pairs.
   echo "[INFO] building hospital DPO VAL pairs from: ${VAL_PREFERENCE_XLSX}" | tee -a "${LOG_FILE}"
   python -m preprocessing.dpo_dataset_builder \
     --workspace_root "${WORKSPACE_ROOT}" \

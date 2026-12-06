@@ -3,11 +3,11 @@ set -euo pipefail
 
 # LLaVA-1.6 hospital-split training:
 #   train/val = Henan + HenanSCLC pooled 4:1 (in-domain, val for early stopping)
-#   test      = Nanfang only -> separate OOD file, never used for training
+#   test      = ZJH only -> separate OOD file, never used for training
 #
 # Usage:
 #   bash run_scripts/run_llava16_train_Manuscript.sh
-#   TRAIN_HOSPITALS="Henan,HenanSCLC" TEST_HOSPITALS="Nanfang" bash run_scripts/run_llava16_train_Manuscript.sh
+#   TRAIN_HOSPITALS="Henan,HenanSCLC" TEST_HOSPITALS="ZJH" bash run_scripts/run_llava16_train_Manuscript.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -37,7 +37,7 @@ SKIP_PREPROCESS=""
 TORCH_DTYPE="bfloat16"
 DEEPSPEED="zero3"
 TRAIN_HOSPITALS="${TRAIN_HOSPITALS:-Henan,HenanSCLC}"
-TEST_HOSPITALS="${TEST_HOSPITALS:-Nanfang}"
+TEST_HOSPITALS="${TEST_HOSPITALS:-ZJH}"
 OUTPUT_DIR="${OUTPUT_DIR:-${WORKSPACE_ROOT}/Result/llava16/train_run_hospital}"
 LOG_DIR="${WORKSPACE_ROOT}/logs"
 mkdir -p "${LOG_DIR}"

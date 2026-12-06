@@ -84,7 +84,7 @@ export OMP_NUM_THREADS=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 echo "[INFO] workspace_root=${WORKSPACE_ROOT}" | tee "${LOG_FILE}"
-echo "[INFO] setting=hospital-split (Nanfang external, AW-DPO)" | tee -a "${LOG_FILE}"
+echo "[INFO] setting=hospital-split (ZJH external, AW-DPO)" | tee -a "${LOG_FILE}"
 echo "[INFO] max_slices(train truncate)=${MAX_SLICES} stage_1_use_slice(source xlsx/jsonl)=${STAGE_1_USE_SLICE}" | tee -a "${LOG_FILE}"
 echo "[INFO] adapters=${ADAPTER_PATH} ref=${REF_ADAPTERS_PATH}" | tee -a "${LOG_FILE}"
 echo "[INFO] preference_xlsx(train)=${PREFERENCE_XLSX}" | tee -a "${LOG_FILE}"
@@ -105,7 +105,7 @@ if [[ "${SKIP_BUILD}" != "1" ]]; then
     --images_jsonl "${IMAGES_JSONL}" --field_order "${AW_FIELD_ORDER}" \
     --train_name "$(basename "${AW_TRAIN_JSONL}")" --val_name "_tmp_empty.jsonl" 2>&1 | tee -a "${LOG_FILE}"
   # step 2: VAL pairs from the val-dataset xlsx (val_ratio=1 -> all go to val).
-  # NOTE: the external TEST set (Nanfang) is NEVER turned into pairs.
+  # NOTE: the external TEST set (ZJH) is NEVER turned into pairs.
   echo "[INFO] building hospital AW-DPO VAL pairs from: ${VAL_PREFERENCE_XLSX}" | tee -a "${LOG_FILE}"
   python -m preprocessing.aw_dpo_dataset_builder --workspace_root "${WORKSPACE_ROOT}" \
     --output_dir "${AW_DATA_DIR}" --max_slices "${MAX_SLICES}" --val_ratio 1 \
