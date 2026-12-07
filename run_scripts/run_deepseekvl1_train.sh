@@ -123,7 +123,7 @@ print("[INFO] backbone_ok=deepseekvl model_type=%s" % BACKBONE_PROFILES["deepsee
 PY
 
 CMD=(
-  "${PYTHON_BIN}" -u "${WORKSPACE_ROOT}/cli.py"
+  "${PYTHON_BIN}" -m cli
   --dataset_root "${DATASET_ROOT}"
   --workspace_root "${WORKSPACE_ROOT}"
   --backbone "${BACKBONE}"
