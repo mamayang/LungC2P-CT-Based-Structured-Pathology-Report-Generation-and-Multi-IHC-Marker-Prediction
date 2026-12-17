@@ -8,7 +8,7 @@ channels:
   - conda-forge
   - defaults
 dependencies:
-  - python=3.11
+  - python=3.10
   - pip
 
   # Newer C++ runtime for NumPy / SimpleITK / torch wheels on older hosts
