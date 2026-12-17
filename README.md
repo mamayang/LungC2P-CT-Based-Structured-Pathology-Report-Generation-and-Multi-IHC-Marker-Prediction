@@ -1,4 +1,4 @@
-# LungPathGpt_for_train
+# LungC2P_for_train
 
 Standalone CT-to-pathology **training** package, symmetric to `LungPathGpt_for_test`.
 
@@ -142,16 +142,6 @@ python -m cli --dataset_root dataset/Original --workspace_root . \
 - Train log / manifest: `lungpathgpt_intermediate/train/train_manifest.json`
 - Checkpoints: `Result/llava/train_run/checkpoint-*`
 - Request/result JSON: `Result/Train_pipeline/{requests,outputs}/`
-
-## Use with LungPathGpt_for_test
-
-Point infer `--adapters_path` at a checkpoint from this package:
-
-```bash
-cd ../LungPathGpt_for_test
-python -m cli --dataset_root data/Original --workspace_root . \
-  --adapters_path ../LungPathGpt_for_train/Result/llava/train_run/checkpoint-XXXX
-```
 
 ## AW-DPO implementation in this upload
 
